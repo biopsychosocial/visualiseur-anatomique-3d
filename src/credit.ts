@@ -9,5 +9,11 @@ export const MODEL_LICENSE = {
   href: "https://creativecommons.org/licenses/by-sa/4.0/deed.fr",
 } as const;
 
+/** Dépôt public du visualiseur et des modèles modifiés. */
+export const MODEL_SOURCE = {
+  label: "code source",
+  href: "https://github.com/biopsychosocial/visualiseur-anatomique-3d",
+} as const;
+
 export const DRACO_PATH = "/anatomie/draco/";
 export const MUSCULO_URL = "/anatomie/musculo.glb";
