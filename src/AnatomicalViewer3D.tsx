@@ -11,7 +11,16 @@ import {
 } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import { Hand, Minus, Plus, RotateCcw } from "lucide-react";
+import {
+  BicepsFlexed,
+  Bone,
+  CircleDot,
+  Hand,
+  Minus,
+  Plus,
+  RotateCcw,
+  type LucideIcon,
+} from "lucide-react";
 import { AnatomicalHotspot } from "./AnatomicalHotspot";
 import { AnatomicalModel, type AnatomicalModelInfo } from "./AnatomicalModel";
 import { AnatomyCameraControls, FOV, type AnatomyCameraApi } from "./AnatomyCameraControls";
@@ -25,10 +34,10 @@ const VIEWS: { id: AnatomyView; label: string }[] = [
   { id: "left", label: "Gauche" },
   { id: "right", label: "Droite" },
 ];
-const LAYERS: Record<AnatomyLayerId, string> = {
-  muscles: "Muscles",
-  squelette: "Squelette",
-  articulations: "Articulations",
+const LAYERS: Record<AnatomyLayerId, { label: string; Icon: LucideIcon }> = {
+  muscles: { label: "Muscles", Icon: BicepsFlexed },
+  squelette: { label: "Squelette", Icon: Bone },
+  articulations: { label: "Articulations", Icon: CircleDot },
 };
 
 /** Un fichier illisible bascule sur la navigation alternative de la page. */
@@ -72,6 +81,8 @@ function AnchorTracker({
 export type AnatomicalViewer3DProps = {
   url: string;
   regions: AnatomyRegion[];
+  /** Couches proposées (toutes par défaut) ; avec une seule, aucun bouton n'est affiché. */
+  layers?: readonly AnatomyLayerId[];
   /** Régions sélectionnées ; la caméra zoome sur `focus`. */
   active: AnatomySelection[];
   focus: AnatomySelection | null;
@@ -98,6 +109,7 @@ const chip =
 export default function AnatomicalViewer3D({
   url,
   regions,
+  layers,
   active,
   focus,
   hovered,
@@ -116,7 +128,13 @@ export default function AnatomicalViewer3D({
   const camera = useRef<AnatomyCameraApi>(null);
   const [info, setInfo] = useState<AnatomicalModelInfo | null>(null);
   const [ready, setReady] = useState(false);
-  const [layer, setLayer] = useState<AnatomyLayerId>("muscles");
+  const [layer, setLayer] = useState<AnatomyLayerId>(layers?.[0] ?? "muscles");
+  // Un modèle sans la couche demandée garde les siennes.
+  const offered = useMemo(() => {
+    const all = info?.layers ?? [];
+    const kept = layers ? all.filter((l) => layers.includes(l)) : all;
+    return kept.length > 0 ? kept : all;
+  }, [info, layers]);
   const [tip, setTip] = useState<{ label: string; x: number; y: number } | null>(null);
   const [touchRotate, setTouchRotate] = useState(false);
   const [coarse] = useState(
@@ -153,31 +171,6 @@ export default function AnatomicalViewer3D({
 
   return (
     <div className={`flex h-full w-full flex-col items-center gap-1.5 ${className}`}>
-      <div className="flex min-h-10 shrink-0 justify-center">
-        {ready && (
-          <>
-            {info && info.layers.length > 1 && (
-              <div
-                role="group"
-                aria-label="Couche anatomique"
-                className="flex gap-0.5 rounded-xl border border-border/70 bg-background/90 p-0.5 shadow-sm"
-              >
-                {info.layers.map((l) => (
-                  <button
-                    key={l}
-                    type="button"
-                    aria-pressed={layer === l}
-                    onClick={() => setLayer(l)}
-                    className={`${chip} ${layer === l ? "bg-primary/10 text-primary" : "text-muted-foreground hover:text-foreground"}`}
-                  >
-                    {LAYERS[l]}
-                  </button>
-                ))}
-              </div>
-            )}
-          </>
-        )}
-      </div>
       <div className="relative min-h-0 w-full flex-1">
         <div
           className="absolute inset-0"
@@ -251,6 +244,35 @@ export default function AnatomicalViewer3D({
             role="status"
           >
             Chargement du modèle anatomique…
+          </div>
+        )}
+
+        {ready && offered.length > 1 && (
+          <div
+            role="group"
+            aria-label="Couche anatomique"
+            className="absolute left-2 top-0 z-10 flex flex-col gap-1.5"
+          >
+            {offered.map((l) => {
+              const { label, Icon } = LAYERS[l];
+              const on = layer === l;
+              return (
+                <button
+                  key={l}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => setLayer(l)}
+                  className={`${chip} inline-flex items-center gap-2 border pr-3 ${
+                    on
+                      ? "border-primary bg-primary text-primary-foreground shadow-sm"
+                      : "border-border/70 bg-background/90 text-muted-foreground hover:border-primary/40 hover:text-foreground"
+                  }`}
+                >
+                  <Icon className="size-4" aria-hidden />
+                  {label}
+                </button>
+              );
+            })}
           </div>
         )}
 
